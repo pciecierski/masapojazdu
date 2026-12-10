@@ -3,10 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "start": "node server/index.ts",
+    "start": "node --experimental-strip-types server/index.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },
