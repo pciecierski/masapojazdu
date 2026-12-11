@@ -4,6 +4,7 @@ import {
   checkIdentifier,
   formatKg,
   kindLabel,
+  roleLabel,
   offYardMessage,
   parseMassKg,
   validateEntry,
@@ -123,8 +124,9 @@ export function RegisterForm({ saved, onSave }: RegisterFormProps) {
 
       {notice && (
         <p className="notice" role="status">
-          Zapisano {formatKg(notice.weighing.massKg)} kg ze zdjęciem,{' '}
-          {kindLabel(notice.weighing.kind).toLowerCase()} {notice.weighing.identifier}.
+          Zapisano {formatKg(notice.weighing.massKg)} kg ze zdjęciem jako{' '}
+          {roleLabel(notice.weighing.role).toLowerCase()}, {kindLabel(notice.weighing.kind).toLowerCase()}{' '}
+          {notice.weighing.identifier}.
           {notice.comparison ? ` ${notice.comparison}` : ''}
         </p>
       )}

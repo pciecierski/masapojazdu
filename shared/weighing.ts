@@ -1,5 +1,7 @@
 export type IdentifierKind = 'rejestracja' | 'awizacja'
 
+export type WeighingRole = 'wjazdowa' | 'wyjazdowa'
+
 export type Weighing = {
   id: string
   kind: IdentifierKind
@@ -7,6 +9,9 @@ export type Weighing = {
   massKg: number
   createdAt: string
   hasPhoto: boolean
+  role: WeighingRole
+  archived: boolean
+  deltaKg: number | null
 }
 
 export type FieldErrors = {
@@ -22,6 +27,16 @@ export function kindLabel(kind: IdentifierKind): string {
 
 export function kindShort(kind: IdentifierKind): string {
   return kind === 'rejestracja' ? 'Rejestracja' : 'Awizacja'
+}
+
+export function roleLabel(role: WeighingRole): string {
+  return role === 'wjazdowa' ? 'Waga wjazdowa' : 'Waga wyjazdowa'
+}
+
+export function formatDelta(deltaKg: number): string {
+  if (deltaKg > 0) return `+${formatKg(deltaKg)} kg`
+  if (deltaKg < 0) return `−${formatKg(-deltaKg)} kg`
+  return '0 kg'
 }
 
 export function normalizeIdentifier(value: string): string {
@@ -180,7 +195,56 @@ export function isWeighing(value: unknown): value is Weighing {
 }
 
 export function asWeighing(item: Weighing): Weighing {
-  return { ...item, hasPhoto: item.hasPhoto === true }
+  return {
+    ...item,
+    hasPhoto: item.hasPhoto === true,
+    role: item.role === 'wyjazdowa' ? 'wyjazdowa' : 'wjazdowa',
+    archived: item.archived === true,
+    deltaKg: typeof item.deltaKg === 'number' && Number.isFinite(item.deltaKg) ? item.deltaKg : null,
+  }
+}
+
+export function classifyWeighings(items: Weighing[]): Weighing[] {
+  const groups = new Map<string, Weighing[]>()
+  for (const item of items) {
+    const key = `${item.kind}\u0000${item.identifier}`
+    const group = groups.get(key)
+    if (group) group.push(item)
+    else groups.set(key, [item])
+  }
+
+  const classified = new Map<string, Weighing>()
+  for (const group of groups.values()) {
+    const ordered = [...group].sort(
+      (left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+    )
+    let openEntry: Weighing | null = null
+    let openExit: Weighing | null = null
+    for (const item of ordered) {
+      if (openEntry && openExit) {
+        classified.set(openEntry.id, { ...openEntry, archived: true })
+        classified.set(openExit.id, { ...openExit, archived: true })
+        openEntry = null
+        openExit = null
+      }
+      if (!openEntry) {
+        const next: Weighing = { ...item, role: 'wjazdowa', archived: false, deltaKg: null }
+        classified.set(item.id, next)
+        openEntry = next
+      } else {
+        const next: Weighing = {
+          ...item,
+          role: 'wyjazdowa',
+          archived: false,
+          deltaKg: item.massKg - openEntry.massKg,
+        }
+        classified.set(item.id, next)
+        openExit = next
+      }
+    }
+  }
+
+  return items.map((item) => classified.get(item.id) ?? item)
 }
 
 function parseCore(
@@ -260,6 +324,9 @@ export function parseImportedWeighing(
       id: record.id,
       createdAt: new Date(record.createdAt).toISOString(),
       hasPhoto: record.hasPhoto === true,
+      role: 'wjazdowa',
+      archived: false,
+      deltaKg: null,
     },
   }
 }

@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { asWeighing, isWeighing, weightChangeMessage, type Weighing } from '../shared/weighing.ts'
+import {
+  asWeighing,
+  classifyWeighings,
+  isWeighing,
+  weightChangeMessage,
+  type Weighing,
+} from '../shared/weighing.ts'
 
 const SAFE_ID = /^[A-Za-z0-9-]{8,80}$/
 
@@ -172,42 +178,80 @@ export function createStore(file = resolveDataFile()) {
     }
   }
 
-  function visible(disk: Disk): Weighing[] {
-    return disk.weighings
-      .filter(isWeighing)
-      .map((item) => asWeighing(item))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  function materialize(disk: Disk): { items: Weighing[]; changed: boolean } {
+    const known = disk.weighings.filter(isWeighing).map((item) => asWeighing(item))
+    const classified = classifyWeighings(known)
+    const byId = new Map(classified.map((item) => [item.id, item]))
+    let changed = false
+    disk.weighings = disk.weighings.map((raw) => {
+      if (!isWeighing(raw) || !byId.has(raw.id)) return raw
+      const next = byId.get(raw.id)
+      if (!next) return raw
+      if (raw.role !== next.role || raw.archived !== next.archived || raw.deltaKg !== next.deltaKg) {
+        changed = true
+      }
+      return next
+    })
+    return {
+      items: classified.sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
+      changed,
+    }
   }
 
   return {
     filePath: file,
     list(): Promise<Weighing[]> {
-      return enqueue(async () => visible(await loadDisk()))
+      return enqueue(async () => {
+        const disk = await loadDisk()
+        const { items, changed } = materialize(disk)
+        if (changed) await writeDisk(disk, { backup: true })
+        return items
+      })
     },
     add(entry: NewWeighing, photo: Buffer): Promise<{ weighing: Weighing; comparison: string | null }> {
       return enqueue(async () => {
         const disk = await loadDisk()
+        const before = materialize(disk).items
+        const closesPair = before.some(
+          (item) =>
+            item.kind === entry.kind &&
+            item.identifier === entry.identifier &&
+            item.role === 'wjazdowa' &&
+            !item.archived,
+        ) && before.some(
+          (item) =>
+            item.kind === entry.kind &&
+            item.identifier === entry.identifier &&
+            item.role === 'wyjazdowa' &&
+            !item.archived,
+        )
         const weighing: Weighing = {
           ...entry,
           id: randomUUID(),
           createdAt: new Date().toISOString(),
           hasPhoto: true,
+          role: 'wjazdowa',
+          archived: false,
+          deltaKg: null,
         }
-        const previous = disk.weighings.find(
-          (item): item is Weighing =>
-            isWeighing(item) && item.kind === entry.kind && item.identifier === entry.identifier,
-        )
-        const comparison = previous ? weightChangeMessage(previous.massKg, entry.massKg) : null
-        await writePhoto(weighing.id, photo)
         disk.weighings.unshift(weighing)
         disk.version = Math.max(disk.version, 1)
+        const saved = materialize(disk).items.find((item) => item.id === weighing.id)
+        if (!saved) throw new Error('Nie udało się oznaczyć ważenia.')
+        const comparison =
+          saved.role === 'wyjazdowa' && saved.deltaKg != null
+            ? weightChangeMessage(saved.massKg - saved.deltaKg, saved.massKg)
+            : closesPair
+              ? 'Dotychczasowa waga wjazdowa i wyjazdowa zostały oznaczone jako archiwalne.'
+              : null
+        await writePhoto(saved.id, photo)
         try {
           await writeDisk(disk, { backup: true })
         } catch (error) {
-          await unlink(photoPath(weighing.id)).catch(() => undefined)
+          await unlink(photoPath(saved.id)).catch(() => undefined)
           throw error
         }
-        return { weighing, comparison }
+        return { weighing: saved, comparison }
       })
     },
     readPhoto(id: string): Promise<Buffer | null> {
@@ -225,11 +269,12 @@ export function createStore(file = resolveDataFile()) {
       return enqueue(async () => {
         const disk = await loadDisk()
         const existing = disk.weighings.find((item) => isWeighing(item) && item.id === record.id)
-        if (existing && isWeighing(existing)) return existing
+        if (existing && isWeighing(existing)) return asWeighing(existing)
         disk.weighings.unshift(record)
         disk.version = Math.max(disk.version, 1)
+        const saved = materialize(disk).items.find((item) => item.id === record.id) ?? record
         await writeDisk(disk, { backup: true })
-        return record
+        return saved
       })
     },
     remove(id: string): Promise<void> {
@@ -238,6 +283,7 @@ export function createStore(file = resolveDataFile()) {
         const next = disk.weighings.filter((item) => !(isWeighing(item) && item.id === id))
         if (next.length === disk.weighings.length) return
         disk.weighings = next
+        materialize(disk)
         await writeDisk(disk, { backup: true })
         if (SAFE_ID.test(id)) await unlink(photoPath(id)).catch(() => undefined)
       })
