@@ -1,9 +1,11 @@
 import { isWeighing, type Weighing } from '../shared/weighing.ts'
 
 export {
+  asWeighing,
   checkIdentifier,
   checkMass,
-  asWeighing,
+  classifyWeighings,
+  formatDelta,
   countToday,
   formatKg,
   formatWhen,
@@ -15,12 +17,13 @@ export {
   parseImportedWeighing,
   parseMassKg,
   parsePhoto,
+  roleLabel,
   parseNewWeighing,
   validateEntry,
   weighingsLabel,
 } from '../shared/weighing.ts'
 
-export type { FieldErrors, IdentifierKind, Weighing } from '../shared/weighing.ts'
+export type { FieldErrors, IdentifierKind, Weighing, WeighingRole } from '../shared/weighing.ts'
 
 const LEGACY_STORAGE_KEY = 'masapojazdu.weighings.v1'
 

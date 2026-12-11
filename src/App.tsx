@@ -2,13 +2,24 @@ import { useEffect, useState } from 'react'
 import { createWeighing, deleteWeighing, type SaveResult } from './api'
 import { RegisterForm } from './RegisterForm'
 import { WeighingHistory } from './WeighingHistory'
-import { countToday, weighingsLabel, writeLegacyWeighings, readLegacyWeighings, type Weighing } from './model'
+import {
+  classifyWeighings,
+  countToday,
+  weighingsLabel,
+  writeLegacyWeighings,
+  readLegacyWeighings,
+  type Weighing,
+} from './model'
 import { loadPersistedWeighings } from './persist'
 
 type Screen = 'register' | 'history'
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback
+}
+
+function withRoles(items: Weighing[]): Weighing[] {
+  return classifyWeighings(items).sort((left, right) => right.createdAt.localeCompare(left.createdAt))
 }
 
 export default function App() {
@@ -50,10 +61,9 @@ export default function App() {
     setActionError(null)
     try {
       const result = await createWeighing(entry)
-      setWeighings((current) => [
-        result.weighing,
-        ...current.filter((item) => item.id !== result.weighing.id),
-      ])
+      setWeighings((current) =>
+        withRoles([result.weighing, ...current.filter((item) => item.id !== result.weighing.id)]),
+      )
       setSaved(result)
     } catch (error) {
       setActionError(errorMessage(error, 'Nie udało się zapisać ważenia.'))
@@ -69,7 +79,7 @@ export default function App() {
       if (legacy.status === 'ok') {
         writeLegacyWeighings(legacy.items.filter((item) => item.id !== id))
       }
-      setWeighings((current) => current.filter((item) => item.id !== id))
+      setWeighings((current) => withRoles(current.filter((item) => item.id !== id)))
       if (saved?.weighing.id === id) setSaved(null)
     } catch (error) {
       setActionError(errorMessage(error, 'Nie udało się usunąć ważenia.'))
@@ -82,8 +92,10 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <p className="eyebrow">Waga</p>
-        <p className="title">Masa pojazdu</p>
+        <p className="eyebrow">Rejestracja i kontrola wagi pojazdu</p>
+        <p className="title">
+          {screen === 'register' ? 'MASA POJAZDU - REJESTRACJA' : 'MASA POJAZDU - HISTORIA'}
+        </p>
         <p className="today">{weighingsLabel(today)} dzisiaj</p>
       </header>
 

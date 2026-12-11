@@ -76,15 +76,17 @@ p {
 
 .eyebrow {
   margin: 0;
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #d7c4a4;
 }
 
 .title {
-  margin: 2px 0 0;
-  font-size: 1.7rem;
+  margin: 4px 0 0;
+  font-size: 1.45rem;
+  line-height: 1.15;
   font-weight: 750;
   letter-spacing: -0.03em;
 }
@@ -147,6 +149,16 @@ p {
   background: #efe6d6;
 }
 
+.segment-3 {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.segment-3 .segment-btn {
+  min-height: 44px;
+  padding: 8px 4px;
+  font-size: 0.88rem;
+}
+
 .segment-btn {
   min-height: 48px;
   border: 0;
@@ -196,6 +208,32 @@ p {
 
 .field input[aria-invalid='true'] {
   border-color: var(--danger);
+}
+
+.filters {
+  margin-top: 14px;
+}
+
+.filters .choice {
+  margin-top: 0;
+}
+
+.filter-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.filter-fields .field {
+  margin-top: 0;
+  gap: 6px;
+  font-size: 0.86rem;
+}
+
+.filter-fields .field input {
+  min-height: 48px;
+  font-size: 1rem;
 }
 
 .mass-input {
@@ -408,6 +446,7 @@ p {
 
 .card-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 8px;
@@ -423,6 +462,39 @@ p {
   font-weight: 750;
   font-size: 0.78rem;
   letter-spacing: 0.02em;
+}
+
+.badge-in {
+  background: #e7f4ec;
+  color: var(--green-dark);
+}
+
+.badge-out {
+  background: #fde8d6;
+  color: var(--copper-dark);
+}
+
+.badge-archive {
+  background: #ece7df;
+  color: var(--muted);
+}
+
+.card.is-archived {
+  opacity: 0.72;
+}
+
+.delta {
+  margin-top: 8px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.delta-up {
+  color: var(--green);
+}
+
+.delta-down {
+  color: var(--copper-dark);
 }
 
 .text-btn,
